@@ -32,8 +32,8 @@ representations. It builds and is tested on Apple platforms and on Linux.
 ## Requirements
 
 - Swift 6.2+
-- Any platform with Foundation: Apple platforms, Linux (tested in CI with the
-  `swift:6.2` container). Android, through the Swift SDK for Android, shares
+- Any platform with Foundation: Apple platforms (macOS 10.15, iOS 13, tvOS 13,
+  watchOS 6 or newer), Linux (tested in CI with the `swift:6.2` container). Android, through the Swift SDK for Android, shares
   the same Foundation and is expected to work, but is not tested.
 
 ## Installation
