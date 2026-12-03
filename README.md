@@ -1,9 +1,10 @@
 # JSONKit
 
-A lightweight, type-safe JSON toolkit for Swift. JSONKit models any valid JSON
-value as a Swift enum, provides ergonomic construction from native literals,
-throwing typed accessors, `Codable` support, and convenient conversions to and
-from Foundation and Core Data storable representations.
+A lightweight, type-safe, platform-agnostic JSON toolkit for Swift. JSONKit
+models any valid JSON value as a Swift enum, provides ergonomic construction
+from native literals, throwing typed accessors, `Codable` support, and
+convenient conversions to and from Foundation and Core Data storable
+representations. It builds and is tested on Apple platforms and on Linux.
 
 ## Features
 
@@ -24,11 +25,16 @@ from Foundation and Core Data storable representations.
   fractional seconds.
 - **Core Data interop** — convert values into Core Data storable types.
 - **Sendable** — `JSONValue` is `Hashable` and `Sendable`.
+- **Platform-agnostic** — Foundation only, no CoreFoundation or Objective-C
+  runtime; the same behaviour on Apple platforms and on Linux
+  (swift-corelibs-foundation), including the `0`/`1` versus boolean distinction.
 
 ## Requirements
 
-- Swift 6.3+
-- Any Apple platform with Foundation.
+- Swift 6.2+
+- Any platform with Foundation: Apple platforms, Linux (tested in CI with the
+  `swift:6.2` container). Android, through the Swift SDK for Android, shares
+  the same Foundation and is expected to work, but is not tested.
 
 ## Installation
 
@@ -181,7 +187,8 @@ let decoded = try JSONDecoder().decode(JSONValue.self, from: data)
 // Decode a JSONObject from raw Data:
 let object = try JSONObject(data: data)
 
-// Serialize back to a String (optionally pretty-printed):
+// Serialize back to a String (optionally pretty-printed). The output is
+// deterministic on every platform: keys are sorted, slashes are not escaped.
 let string = try object.serialized(prettyPrinted: true)
 
 // Convert an existing [String: Any] into a JSONObject:
@@ -259,10 +266,11 @@ Both error types conform to `LocalizedError`, so `localizedDescription` gives a 
 ## Testing
 
 The package includes a test suite built with the Swift `Testing` framework.
-Run it with:
+CI runs it on macOS and on Linux (`swift:6.2` container). Run it locally with:
 
 ```sh
-swift test
+swift test                                                       # macOS
+docker run --rm -v "$PWD":/pkg -w /pkg swift:6.2 swift test      # Linux
 ```
 
 ## License
