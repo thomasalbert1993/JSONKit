@@ -242,10 +242,10 @@ extension JSONValue: RawRepresentable {
                 self = .null
             
             case let value as NSNumber:
-                // A JSON boolean surfaces as a CFBoolean-backed NSNumber, but Swift
-                // also bridges NSNumber(0/1) to Bool — inspect the CF type so a
-                // genuine number 0/1 is never mistaken for a boolean.
-                if CFGetTypeID(value) == CFBooleanGetTypeID() {
+                // A JSON boolean surfaces as a boolean-backed NSNumber, but Swift
+                // also bridges NSNumber(0/1) to Bool (on every platform) — inspect
+                // the backing type so a genuine number 0/1 is never mistaken for a boolean.
+                if value.isBooleanBacked {
                     self = .bool(value.boolValue)
                 } else {
                     self = .number(value.doubleValue)
@@ -472,11 +472,34 @@ extension JSONObject {
     ///
     /// - Returns: The serialized object as `String`.
     public func serialized(prettyPrinted: Bool = false) throws -> String {
-        let data = try JSONSerialization.data(withJSONObject: rawValue, options: prettyPrinted ? .prettyPrinted : [])
-        guard let string = String(data: data, encoding: .utf8) else {
+        // `JSONEncoder` (through the `Codable` conformance of `JSONValue`) gives the same
+        // deterministic output on every platform: sorted keys, slashes left as is.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = prettyPrinted
+            ? [.sortedKeys, .withoutEscapingSlashes, .prettyPrinted]
+            : [.sortedKeys, .withoutEscapingSlashes]
+        guard let string = String(data: try encoder.encode(self), encoding: .utf8) else {
             throw JSONError.unableToSerializeObject(self)
         }
         return string
+    }
+}
+
+extension NSNumber {
+
+    /// Whether this number was created from a boolean (as `JSONSerialization` does for
+    /// JSON `true`/`false`), as opposed to a numeric `0`/`1`.
+    ///
+    /// Swift bridges any `NSNumber` holding 0 or 1 to `Bool`, so `as? Bool` cannot tell
+    /// the two apart. On Darwin the backing CoreFoundation type is authoritative. On other
+    /// platforms (swift-corelibs-foundation), CoreFoundation is not available: booleans
+    /// are the only JSON values encoded with the `c` (`char`) Objective-C type code.
+    var isBooleanBacked: Bool {
+        #if canImport(ObjectiveC)
+        return CFGetTypeID(self) == CFBooleanGetTypeID()
+        #else
+        return String(cString: objCType) == "c"
+        #endif
     }
 }
 

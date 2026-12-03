@@ -208,6 +208,54 @@ struct JSONTests {
         #expect(restored == original)
     }
 
+    @Test("Test values produced by JSONSerialization keep numbers 0/1 and booleans apart") func testJSONSerializationValuesBoolAmbiguity() throws {
+
+        // This is the path taken when raw `Any` values come from Foundation's parser
+        // (e.g. `JSONSerialization.jsonObject(with:)`), whose numbers are `NSNumber`s on every platform.
+        let data = #"{"zero":0,"one":1,"yes":true,"no":false,"pi":3.14,"text":"x","none":null,"list":[1,true]}"#.data(using: .utf8)!
+        let raw = try JSONSerialization.jsonObject(with: data)
+
+        let value = try #require(JSONValue(rawValue: raw))
+
+        #expect(value == .object([
+            "zero": .number(0),
+            "one": .number(1),
+            "yes": .bool(true),
+            "no": .bool(false),
+            "pi": .number(3.14),
+            "text": .string("x"),
+            "none": .null,
+            "list": .array([ .number(1), .bool(true) ]),
+        ]))
+    }
+
+    @Test("Test Swift native values of any numeric type become numbers") func testSwiftNativeNumericValues() {
+
+        #expect(JSONValue(rawValue: Int(0)) == .number(0))
+        #expect(JSONValue(rawValue: Int(1)) == .number(1))
+        #expect(JSONValue(rawValue: Int64(2)) == .number(2))
+        #expect(JSONValue(rawValue: UInt8(3)) == .number(3))
+        #expect(JSONValue(rawValue: Float(2.5)) == .number(2.5))
+        #expect(JSONValue(rawValue: Double(1.0)) == .number(1))
+        #expect(JSONValue(rawValue: true) == .bool(true))
+        #expect(JSONValue(rawValue: false) == .bool(false))
+    }
+
+    @Test("Test serialization is deterministic and does not escape slashes") func testSerializationIsDeterministic() throws {
+
+        let object: JSONObject = [
+            "b": .bool(true),
+            "a": .number(1),
+            "c": .number(2.5),
+            "url": .string("https://crewmate.app/x"),
+            "nested": .object([ "z": .null, "y": .array([ .string("é"), .number(0) ]) ]),
+        ]
+
+        #expect(try object.serialized() == #"{"a":1,"b":true,"c":2.5,"nested":{"y":["é",0],"z":null},"url":"https://crewmate.app/x"}"#)
+        #expect(try JSONObject(data: try object.serialized().data(using: .utf8)!) == object)
+        #expect(try object.serialized(prettyPrinted: true).contains("\n"))
+    }
+
     @Test("Test JSONValue raw representable round trip") func testJSONValueRawRepresentableRoundTrip() {
         
         let original: JSONValue = .object([
